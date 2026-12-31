@@ -8,7 +8,7 @@ A tiny Windows tray app that clears the current clipboard in one click.
 
 **Also clear history (including pinned)** is off by default. Enable it in the right-click menu to include Windows clipboard history on each clear. The choice persists across launches. Toggling it never clears anything or enables Windows history.
 
-With the option on, clip-clear requests a history clear, tries to delete remaining entries individually and checks the list again. If history is disabled or removal cannot be verified, the app warns you. It does not inspect item contents, manage third-party clipboard tools or guarantee removal on other devices.
+With the option on, clip-clear requests a history clear, tries to delete remaining entries individually and checks the list again. If history is disabled or removal cannot be verified, the tooltip briefly indicates that history is unavailable. It does not inspect item contents, manage third-party clipboard tools or guarantee removal on other devices.
 
 ## Build
 

@@ -11,6 +11,8 @@ namespace ClipClear.Ui
         private const string Settings = @"HKEY_CURRENT_USER\Software\clip-clear";
         private readonly ToolStripMenuItem history = new ToolStripMenuItem("Also clear history (including pinned)");
         private bool clearing;
+        private readonly ClipboardMonitor monitor;
+        private readonly Timer retry = new Timer { Interval = 150 };
         private readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
         private readonly Icon full = LoadIcon("app.ico");
         private readonly Icon empty = LoadIcon("app-off.ico");
@@ -38,9 +40,9 @@ namespace ClipClear.Ui
                     Registry.SetValue(Settings, "ClearHistory", history.Checked ? 0 : 1);
                     history.Checked = !history.Checked;
                 }
-                catch (Exception error)
+                catch (Exception)
                 {
-                    MessageBox.Show(error.Message, "clip-clear", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    tray.Text = "clip-clear - Could not save setting";
                 }
             };
             menu.Items.Add(history);
@@ -54,15 +56,16 @@ namespace ClipClear.Ui
             startup.Click += (s, e) =>
             {
                 try { StartupRegistration.SetEnabled(!startup.Checked); }
-                catch (Exception error)
+                catch (Exception)
                 {
-                    MessageBox.Show(error.Message, "clip-clear", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    tray.Text = "clip-clear - Could not save setting";
                 }
             };
             menu.Items.Add("Exit", null, (s, e) => ExitThread());
 
-            tray = new NotifyIcon { ContextMenuStrip = menu };
-            var monitor = new ClipboardMonitor(RefreshStatus);
+            tray = new NotifyIcon { Icon = empty, Text = "clip-clear", ContextMenuStrip = menu };
+            monitor = new ClipboardMonitor(RefreshStatus);
+            retry.Tick += (s, e) => RefreshStatus();
             RefreshStatus();
             tray.Visible = true;
             tray.MouseClick += (s, e) =>
@@ -76,6 +79,7 @@ namespace ClipClear.Ui
             };
             ThreadExit += (s, e) =>
             {
+                retry.Dispose();
                 monitor.Dispose();
                 reset.Dispose();
                 tray.Dispose();
@@ -94,7 +98,9 @@ namespace ClipClear.Ui
 
         private void RefreshStatus()
         {
-            ShowStatus(ClipboardMonitor.HasContent);
+            var populated = ClipboardMonitor.HasContent;
+            retry.Enabled = !populated.HasValue;
+            if (populated.HasValue) ShowStatus(populated.Value);
         }
 
         private void ShowStatus(bool populated)
@@ -112,32 +118,25 @@ namespace ClipClear.Ui
             reset.Stop();
             bool includeHistory = history.Checked;
             bool currentCleared = false;
+            bool historyFailed = false;
             try
             {
-                Clipboard.Clear();
-                currentCleared = true;
-                if (includeHistory && !await ClipboardHistory.ClearAsync())
-                {
-                    Warn("Clipboard cleared. History is off or could not be fully cleared.");
-                    return;
-                }
-                reset.Start();
+                currentCleared = monitor.TryClear();
+                if (currentCleared && includeHistory)
+                    historyFailed = !await ClipboardHistory.ClearAsync();
             }
             catch (Exception)
             {
-                Warn(currentCleared ? "Clipboard cleared. Could not verify history removal."
-                                    : "Clipboard unavailable. Try again.");
+                historyFailed = currentCleared && includeHistory;
             }
             finally
             {
                 clearing = false;
+                if (currentCleared) reset.Start();
                 RefreshStatus();
+                if (!currentCleared) tray.Text = "clip-clear - Clipboard busy, try again";
+                else if (historyFailed) tray.Text = "clip-clear - History off or unavailable";
             }
-        }
-
-        private void Warn(string message)
-        {
-            tray.ShowBalloonTip(3000, "clip-clear", message, ToolTipIcon.Warning);
         }
     }
 }

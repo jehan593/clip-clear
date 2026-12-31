@@ -15,9 +15,42 @@ namespace ClipClear.Native
         [DllImport("user32.dll")]
         private static extern bool RemoveClipboardFormatListener(IntPtr window);
         [DllImport("user32.dll")]
-        private static extern int CountClipboardFormats();
+        private static extern bool OpenClipboard(IntPtr window);
+        [DllImport("user32.dll")]
+        private static extern bool CloseClipboard();
+        [DllImport("user32.dll")]
+        private static extern bool EmptyClipboard();
+        [DllImport("user32.dll")]
+        private static extern uint EnumClipboardFormats(uint previous);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterClipboardFormat(string name);
 
-        public static bool HasContent { get { return CountClipboardFormats() > 0; } }
+        // WinForms Clipboard.Clear can leave these two OLE bookkeeping formats behind.
+        private static readonly uint DataObject = RegisterClipboardFormat("DataObject");
+        private static readonly uint OlePrivate = RegisterClipboardFormat("Ole Private Data");
+
+        public static bool? HasContent
+        {
+            get
+            {
+                if (!OpenClipboard(IntPtr.Zero)) return null;
+                try
+                {
+                    uint format = 0;
+                    while ((format = EnumClipboardFormats(format)) != 0)
+                        if (format != DataObject && format != OlePrivate) return true;
+                    return false;
+                }
+                finally { CloseClipboard(); }
+            }
+        }
+
+        public bool TryClear()
+        {
+            if (!OpenClipboard(Handle)) return false;
+            try { return EmptyClipboard(); }
+            finally { CloseClipboard(); }
+        }
 
         public ClipboardMonitor(Action refresh)
         {
