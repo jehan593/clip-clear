@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Win32;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using ClipClear.Native;
 
@@ -11,6 +12,10 @@ namespace ClipClear.Ui
         private const string Settings = @"HKEY_CURRENT_USER\Software\clip-clear";
         private readonly ToolStripMenuItem history = new ToolStripMenuItem("Also clear history (including pinned)");
         private bool clearing;
+        private bool readingPreview;
+        private bool exiting;
+        private uint previewSequence;
+        private string preview;
         private readonly ClipboardMonitor monitor;
         private readonly Timer retry = new Timer { Interval = 150 };
         private readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
@@ -79,6 +84,7 @@ namespace ClipClear.Ui
             };
             ThreadExit += (s, e) =>
             {
+                exiting = true;
                 retry.Dispose();
                 monitor.Dispose();
                 reset.Dispose();
@@ -100,12 +106,40 @@ namespace ClipClear.Ui
         {
             var populated = ClipboardMonitor.HasContent;
             retry.Enabled = !populated.HasValue;
-            if (populated.HasValue) ShowStatus(populated.Value);
+            uint sequence = ClipboardPreview.GetClipboardSequenceNumber();
+            if (sequence != previewSequence || populated != true) preview = null;
+            if (!populated.HasValue)
+            {
+                status.Text = "Clipboard busy";
+                tray.Text = "clip-clear - Clipboard busy";
+                return;
+            }
+            ShowStatus(populated.Value);
+            if (populated.Value && preview == null && !readingPreview)
+                ReadPreview(sequence);
+        }
+
+        private async void ReadPreview(uint sequence)
+        {
+            readingPreview = true;
+            string result;
+            try { result = await Task.Run(() => ClipboardPreview.Read()); }
+            catch (Exception) { result = "Preview unavailable"; }
+            finally { readingPreview = false; }
+            if (exiting) return;
+            if (sequence != ClipboardPreview.GetClipboardSequenceNumber() || result == null)
+            {
+                retry.Start();
+                return;
+            }
+            previewSequence = sequence;
+            preview = result;
+            ShowStatus(true);
         }
 
         private void ShowStatus(bool populated)
         {
-            status.Text = populated ? "Clipboard has content" : "Clipboard is empty";
+            status.Text = populated ? (preview ?? "Reading clipboard...") : "Clipboard is empty";
             if (populated) reset.Stop();
             tray.Icon = populated ? full : reset.Enabled ? cleared : empty;
             tray.Text = "clip-clear - " + (reset.Enabled ? "Clipboard cleared" : status.Text);
