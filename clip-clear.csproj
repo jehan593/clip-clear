@@ -12,6 +12,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Runtime.WindowsRuntime" />
+    <Reference Include="System.Runtime.InteropServices.WindowsRuntime" />
+    <Reference Include="Windows.Foundation">
+      <HintPath>$(SystemRoot)\System32\WinMetadata\Windows.Foundation.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows.ApplicationModel">
+      <HintPath>$(SystemRoot)\System32\WinMetadata\Windows.ApplicationModel.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
     <EmbeddedResource Include="Fonts\martian_mono_regular.ttf" LogicalName="martian_mono_regular.ttf" />
   </ItemGroup>
 
