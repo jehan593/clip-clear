@@ -18,12 +18,14 @@ namespace ClipClear.Native
             return task.Task;
         }
 
-        public static async Task<bool> ClearAsync()
+        public static async Task<bool> ClearAsync(bool includePinned)
         {
             if (!Clipboard.IsHistoryEnabled()) return false;
 
-            // Bulk clearing can leave pinned items. Remove any remaining entries individually.
-            Clipboard.ClearHistory();
+            // Windows preserves pins during a bulk clear.
+            bool cleared = Clipboard.ClearHistory();
+            if (!includePinned) return cleared;
+
             var remaining = await ReadAsync();
             if (remaining.Status != ClipboardHistoryItemsResultStatus.Success) return false;
             if (remaining.Items.Count == 0) return true;

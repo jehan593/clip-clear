@@ -10,7 +10,8 @@ namespace ClipClear.Ui
     internal sealed class TrayApplication : ApplicationContext
     {
         private const string Settings = @"HKEY_CURRENT_USER\Software\clip-clear";
-        private readonly ToolStripMenuItem history = new ToolStripMenuItem("Also clear history (including pinned)");
+        private readonly ToolStripMenuItem history = new ToolStripMenuItem("Also clear history");
+        private readonly ToolStripMenuItem pinned = new ToolStripMenuItem("Include pinned items");
         private bool clearing;
         private bool readingPreview;
         private bool exiting;
@@ -37,20 +38,13 @@ namespace ClipClear.Ui
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Clear clipboard", null, ClearClipboard);
             menu.Items.Add(new ToolStripSeparator());
-            history.Checked = Equals(Registry.GetValue(Settings, "ClearHistory", 0), 1);
-            history.Click += (s, e) =>
-            {
-                try
-                {
-                    Registry.SetValue(Settings, "ClearHistory", history.Checked ? 0 : 1);
-                    history.Checked = !history.Checked;
-                }
-                catch (Exception)
-                {
-                    tray.Text = "clip-clear - Could not save setting";
-                }
-            };
+            BindSetting(history, "ClearHistory");
+            BindSetting(pinned, "IncludePinned");
+            pinned.Enabled = history.Checked;
+            history.CheckedChanged += (s, e) => pinned.Enabled = history.Checked;
             menu.Items.Add(history);
+            menu.Items.Add(pinned);
+            menu.Items.Add(new ToolStripSeparator());
             var startup = new ToolStripMenuItem("Start with Windows");
             menu.Items.Add(startup);
             menu.Opening += (s, e) =>
@@ -93,6 +87,23 @@ namespace ClipClear.Ui
                 full.Dispose();
                 empty.Dispose();
                 cleared.Dispose();
+            };
+        }
+
+        private void BindSetting(ToolStripMenuItem item, string name)
+        {
+            item.Checked = Equals(Registry.GetValue(Settings, name, 0), 1);
+            item.Click += (s, e) =>
+            {
+                try
+                {
+                    Registry.SetValue(Settings, name, item.Checked ? 0 : 1);
+                    item.Checked = !item.Checked;
+                }
+                catch (Exception)
+                {
+                    tray.Text = "clip-clear - Could not save setting";
+                }
             };
         }
 
@@ -157,7 +168,7 @@ namespace ClipClear.Ui
             {
                 currentCleared = monitor.TryClear();
                 if (currentCleared && includeHistory)
-                    historyFailed = !await ClipboardHistory.ClearAsync();
+                    historyFailed = !await ClipboardHistory.ClearAsync(pinned.Checked);
             }
             catch (Exception)
             {
