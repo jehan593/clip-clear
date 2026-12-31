@@ -2,8 +2,9 @@
 
 A tiny Windows tray app that clears the current clipboard in one click.
 
-- **Left-click** the clipboard icon to clear copied text, images or files. A blue information icon briefly confirms success.
-- **Right-click** for Clear clipboard, Start with Windows and Exit.
+- **Left-click** the clipboard icon to clear copied text, images or files. A green check briefly confirms success.
+- **Right-click** to see the current status, clear the clipboard, configure history clearing or startup, or exit.
+- **Blue** means the clipboard has content. **Gray** means it is empty. Hover to see the status. The app checks for available formats without reading the copied data.
 
 **Also clear history (including pinned)** is off by default. Enable it in the right-click menu to include Windows clipboard history on each clear. The choice persists across launches. Toggling it never clears anything or enables Windows history.
 

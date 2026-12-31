@@ -22,6 +22,7 @@
       <HintPath>$(SystemRoot)\System32\WinMetadata\Windows.ApplicationModel.winmd</HintPath>
       <Private>false</Private>
     </Reference>
+    <EmbeddedResource Include="Assets\*.ico" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fonts\martian_mono_regular.ttf" LogicalName="martian_mono_regular.ttf" />
   </ItemGroup>
 
