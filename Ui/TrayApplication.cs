@@ -16,10 +16,11 @@ namespace ClipClear.Ui
         private bool readingPreview;
         private bool exiting;
         private uint previewSequence;
-        private string preview;
+        private ClipboardPreview preview;
+        private readonly ToolStripMenuItem kind = new ToolStripMenuItem { Enabled = false, Tag = "kind" };
         private readonly ClipboardMonitor monitor;
         private readonly Timer retry = new Timer { Interval = 150 };
-        private readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
+        private readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false, Tag = "detail" };
         private readonly Icon full = LoadIcon("app.ico");
         private readonly Icon empty = LoadIcon("app-off.ico");
         private readonly Icon cleared = LoadIcon("cleared.ico");
@@ -34,6 +35,7 @@ namespace ClipClear.Ui
                 Font = MenuTheme.MenuFont,
                 Renderer = new MenuRenderer()
             };
+            menu.Items.Add(kind);
             menu.Items.Add(status);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Clear clipboard", null, ClearClipboard);
@@ -121,6 +123,7 @@ namespace ClipClear.Ui
             if (sequence != previewSequence || populated != true) preview = null;
             if (!populated.HasValue)
             {
+                kind.Visible = false;
                 status.Text = "Clipboard busy";
                 tray.Text = "clip-clear - Clipboard busy";
                 return;
@@ -133,9 +136,9 @@ namespace ClipClear.Ui
         private async void ReadPreview(uint sequence)
         {
             readingPreview = true;
-            string result;
+            ClipboardPreview result;
             try { result = await Task.Run(() => ClipboardPreview.Read()); }
-            catch (Exception) { result = "Preview unavailable"; }
+            catch (Exception) { result = new ClipboardPreview("Other", "Preview unavailable"); }
             finally { readingPreview = false; }
             if (exiting) return;
             if (sequence != ClipboardPreview.GetClipboardSequenceNumber() || result == null)
@@ -150,10 +153,14 @@ namespace ClipClear.Ui
 
         private void ShowStatus(bool populated)
         {
-            status.Text = populated ? (preview ?? "Reading clipboard...") : "Clipboard is empty";
+            kind.Visible = populated && preview != null;
+            kind.Text = preview == null ? "" : preview.Kind.ToUpperInvariant();
+            status.Text = !populated ? "Clipboard is empty" :
+                preview == null ? "Reading clipboard..." : preview.Detail;
             if (populated) reset.Stop();
             tray.Icon = populated ? full : reset.Enabled ? cleared : empty;
-            tray.Text = "clip-clear - " + (reset.Enabled ? "Clipboard cleared" : status.Text);
+            tray.Text = populated && preview != null ? preview.Tooltip :
+                "clip-clear - " + (reset.Enabled ? "Clipboard cleared" : status.Text);
         }
 
         private async void ClearClipboard(object sender, EventArgs args)

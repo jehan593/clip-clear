@@ -33,9 +33,10 @@ namespace ClipClear.Ui
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            var color = e.Item.Enabled ? MenuTheme.Text : MenuTheme.DimText;
+            var color = Equals(e.Item.Tag, "kind") ? MenuTheme.Accent :
+                e.Item.Enabled || Equals(e.Item.Tag, "detail") ? MenuTheme.Text : MenuTheme.DimText;
             TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, color,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
